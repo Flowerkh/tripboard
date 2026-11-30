@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f3f5f9" />
     <title>트립보드</title>
+    <!-- Link previews (KakaoTalk, Slack, X…). Crawlers ignore the #/… part of a link, so every link
+         to the app (shared trips too) gets these. Absolute https image URL, JPG/PNG, 2:1 for KakaoTalk.
+         No og:url: KakaoTalk skips the preview when og:url differs from the link that was sent.
+         Bump ?v= when the picture changes (KakaoTalk caches thumbnails by image URL). -->
+    <meta name="description" content="말로 짜고, 가면서 고치는 여행 일정. 날짜와 취향만 고르면 AI가 하루하루 일정을 짜요." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="트립보드" />
+    <meta property="og:title" content="트립보드" />
+    <meta property="og:description" content="말로 짜고, 가면서 고치는 여행 일정. 날짜와 취향만 고르면 AI가 하루하루 일정을 짜요." />
+    <meta property="og:image" content="https://flowerkh.github.io/tripboard/og-image.png?v=1" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="600" />
+    <meta property="og:image:alt" content="트립보드 · 말로 짜고, 가면서 고치는 여행 일정" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
