@@ -557,7 +557,7 @@ function StepStyle({ w, set, autoTitle }: StepProps & { autoTitle: string }) {
         <div className="chips" data-help="st-likes">
           {LIKES.map((c) => {
             const on = w.likes.includes(c);
-            return <button key={c} type="button" className={"chip" + (on ? " on" : "")} aria-pressed={on} onClick={() => set({ likes: on ? w.likes.filter((x) => x !== c) : [...w.likes, c] })}>{on && <Icon name="check" size={14} stroke={2.8} />}{c}</button>;
+            return <button key={c} type="button" className={"chip" + (on ? " on" : "")} aria-pressed={on} onClick={() => set({ likes: on ? w.likes.filter((x) => x !== c) : [...w.likes, c] })}>{c}</button>;
           })}
         </div>
       </div>
