@@ -40,6 +40,22 @@ type Mode = { kind: "plan" } | { kind: "day"; day: string } | { kind: "recs" } |
 
 const SHOWN: Record<string, string> = { plan: "전체 일정을 짜줘", recs: "계절 추천 다시 받기", geo: "위치 미정인 곳을 지도에 표시해줘" };
 
+/**
+ * A day whose plan was mostly replaced but whose theme the AI didn't rewrite would keep showing the
+ * old theme ("하라주쿠 · 시부야" over a Nihonbashi day). Drop it then; the tab shows the place count.
+ */
+function dropStaleLabels(before: Draft, draft: Draft) {
+  const labels = draft.trip?.dayLabels;
+  if (!labels || !before.trip) return;
+  const after = new Set(draft.items.map((i) => i.id));
+  for (const day of Object.keys(labels)) {
+    if (labels[day] !== before.trip.dayLabels[day]) continue; // rewritten this turn
+    const was = before.items.filter((i) => i.day === day);
+    const gone = was.filter((i) => !after.has(i.id)).length;
+    if (was.length >= 2 && gone * 2 > was.length) delete labels[day];
+  }
+}
+
 /** One AI turn: works on a copy of the trip, then applies it (or waits for approval). */
 export async function runAi(tripId: string, mode: Mode): Promise<void> {
   if (!canUseAi()) {
@@ -89,7 +105,7 @@ export async function runAi(tripId: string, mode: Mode): Promise<void> {
       tools: TOOL_DEFS,
       run: makeExecutors({ draft, changes, onStage }),
       // a ceiling only (you pay for what is written); a chat edit that rebuilds half a day needs a few thousand
-      maxTokens: bigJob ? 16000 : mode.kind === "chat" ? 6000 : 4000, // the server caps these too
+      maxTokens: bigJob || mode.kind === "chat" ? 16000 : 4000, // the server caps these too (a whole-day swap in chat needs ~8k)
       userText: mode.kind === "chat" ? mode.text : undefined,
       signal,
       onReply: (r) => { if (r.fallback && r.provider) fellBack = r.provider; },
@@ -107,6 +123,7 @@ export async function runAi(tripId: string, mode: Mode): Promise<void> {
     return;
   }
   ctl = null;
+  if (mode.kind === "chat") dropStaleLabels(before, draft);
   // B: the AI marked the request as not about the trip
   const refused = text.trimStart().startsWith(OFF_MARK);
   if (refused) text = text.trimStart().slice(OFF_MARK.length).trim() || OFF_REPLY;

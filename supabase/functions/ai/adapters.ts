@@ -85,7 +85,7 @@ export function fromOpenAI(data: any): Reply {
   const cached = u.prompt_tokens_details?.cached_tokens ?? 0;
   return {
     content,
-    stop_reason: (msg.tool_calls ?? []).length ? "tool_use" : ch.finish_reason === "length" ? "max_tokens" : "end_turn",
+    stop_reason: ch.finish_reason === "length" ? "max_tokens" : (msg.tool_calls ?? []).length ? "tool_use" : "end_turn", // cut off wins: the last call may be half-written
     usage: { input: (u.prompt_tokens ?? 0) - cached, output: u.completion_tokens ?? 0, cacheRead: cached, cacheWrite: 0 },
   };
 }
@@ -148,7 +148,7 @@ export function fromGemini(data: any): Reply {
   const cached = u.cachedContentTokenCount ?? 0;
   return {
     content,
-    stop_reason: content.some((b) => b.type === "tool_use") ? "tool_use" : cand.finishReason === "MAX_TOKENS" ? "max_tokens" : "end_turn",
+    stop_reason: cand.finishReason === "MAX_TOKENS" ? "max_tokens" : content.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn",
     usage: { input: (u.promptTokenCount ?? 0) - cached, output: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0), cacheRead: cached, cacheWrite: 0 },
   };
 }

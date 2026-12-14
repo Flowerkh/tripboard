@@ -31,7 +31,7 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 const FEATURES: Record<string, { slot: string; max: number }> = {
   plan: { slot: "plan", max: 16000 },
   day: { slot: "plan", max: 16000 },
-  chat: { slot: "chat", max: 6000 },
+  chat: { slot: "chat", max: 16000 }, // replacing a whole day (delete 8 + add 8 with places and coordinates) needs ~8k
   geo: { slot: "geo", max: 4000 },
   recs: { slot: "recs", max: 4000 },
   ticket: { slot: "ticket", max: 600 },

@@ -71,7 +71,9 @@ export interface AgentOpts {
   onReply?: (r: ServerReply) => void;
 }
 
-export const TOO_LONG = "바꿀 내용이 많아서 답이 중간에 끊겼어요. 하루씩, 또는 오전 · 오후로 나눠서 말해 주세요.";
+export const TOO_LONG = "바꿀 내용이 너무 많아서 끝까지 하지 못했어요. 위에 표시된 변경까지만 반영했어요. 남은 부분을 다시 말해 주세요.";
+/** Sent back to the AI when its answer was cut off at the token ceiling. */
+const KEEP_GOING = "답이 길어서 중간에 끊겼어. 위 도구 결과처럼 이미 반영된 변경은 그대로 두고, 남은 변경만 이어서 해 줘. 도구는 작게 나눠서 불러 (add_items 한 번에 5개 이하).";
 
 /** Calls the AI, runs the tools it asks for, and repeats until it answers in text. */
 export async function runAgent(o: AgentOpts): Promise<string> {
@@ -83,19 +85,26 @@ export async function runAgent(o: AgentOpts): Promise<string> {
   ];
   const requestId = crypto.randomUUID();
   const texts: string[] = [];
-  for (let round = 0; round < 6; round++) {
+  let cuts = 0;
+  for (let round = 0; round < 8; round++) {
     const data = await call(
       { system, tools: o.tools, messages: msgs, max_tokens: o.maxTokens ?? 1500 },
       { feature: o.feature, provider: o.provider, requestId, round, userText: o.userText, signal: o.signal },
     );
     if (data.blocked) return `${OFF_MARK} ${data.reply ?? ""}`; // stopped by the server's filter, no AI call
     o.onReply?.(data);
-    msgs.push({ role: "assistant", content: data.content });
-    for (const b of data.content) if (b.type === "text" && b.text.trim()) texts.push(b.text.trim());
-    const uses = data.content.filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use");
-    // cut off at the token ceiling: a half-written change cannot be applied, so say so instead of failing quietly
-    if (data.stop_reason === "max_tokens") { texts.push(TOO_LONG); break; }
-    if (data.stop_reason !== "tool_use" || !uses.length) break;
+    const cut = data.stop_reason === "max_tokens";
+    let content = data.content;
+    if (cut && data.provider !== "gemini") {
+      // Cut off at the token ceiling: the last tool call may be half-written, so it is never run.
+      // (Gemini only returns whole function calls.) The AI is asked to redo it below.
+      const last = content.map((b) => b.type).lastIndexOf("tool_use");
+      if (last >= 0) content = content.filter((_, i) => i !== last);
+    }
+    msgs.push({ role: "assistant", content: content.length ? content : [{ type: "text", text: "…" }] });
+    for (const b of content) if (b.type === "text" && b.text.trim()) texts.push(b.text.trim());
+    const uses = content.filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use");
+    if (!cut && (data.stop_reason !== "tool_use" || !uses.length)) break;
     const results: Block[] = uses.map((u) => {
       const fn = o.run[u.name];
       try {
@@ -105,7 +114,8 @@ export async function runAgent(o: AgentOpts): Promise<string> {
         return { type: "tool_result", tool_use_id: u.id, content: `Error: ${(e as Error).message}`, is_error: true };
       }
     });
-    msgs.push({ role: "user", content: results });
+    if (cut && ++cuts > 2) { texts.push(TOO_LONG); break; } // keeps going twice at most, then says how far it got
+    msgs.push({ role: "user", content: cut ? [...results, { type: "text", text: KEEP_GOING }] : results });
   }
   return texts[texts.length - 1] ?? "";
 }
